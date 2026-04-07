@@ -1,0 +1,727 @@
+import { useState, useEffect, useRef } from "react";
+import type { NextPage } from "next";
+import { loginState, workspacestate } from "@/state";
+import { themeState } from "@/state/theme";
+import { useRecoilState } from "recoil";
+import { Menu, Listbox } from "@headlessui/react";
+import { useRouter } from "next/router";
+import {
+  IconHome,
+  IconHomeFilled,
+  IconMessage2,
+  IconMessage2Filled,
+  IconClipboardList,
+  IconClipboardListFilled,
+  IconBell,
+  IconBellFilled,
+  IconUser,
+  IconUserFilled,
+  IconSettings,
+  IconSettingsFilled,
+  IconChevronDown,
+  IconFileText,
+  IconFileTextFilled,
+  IconShield,
+  IconShieldFilled,
+  IconCheck,
+  IconRosetteDiscountCheck,
+  IconRosetteDiscountCheckFilled,
+  IconChevronLeft,
+  IconSun,
+  IconMoon,
+  IconLogout,
+  IconClock,
+  IconClockFilled,
+  IconTarget,
+  IconDots,
+  IconGridDots,
+} from "@tabler/icons-react";
+import axios from "axios";
+import clsx from "clsx";
+
+interface SidebarProps {
+  isCollapsed: boolean;
+  setIsCollapsed: (value: boolean) => void;
+}
+
+function MobileWorkspaceSwitcher({
+  login,
+  workspace,
+  onSelect,
+  onGoHome,
+}: {
+  login: any;
+  workspace: any;
+  onSelect: (ws: any) => void;
+  onGoHome: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [visible, setVisible] = useState(false);
+  const sheetRef = useRef<HTMLDivElement>(null);
+
+  const openSheet = () => {
+    setOpen(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => setVisible(true)));
+  };
+
+  const closeSheet = () => {
+    setVisible(false);
+    setTimeout(() => setOpen(false), 280);
+  };
+
+  const otherWorkspaces = login?.workspaces?.filter(
+    (ws: any) => ws.groupId !== workspace.groupId
+  ) ?? [];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={openSheet}
+        className="flex-1 min-w-0 flex items-center gap-2.5 rounded-2xl px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 transition-colors duration-150 outline-none"
+      >
+        <img
+          src={workspace.groupThumbnail || "/favicon.png"}
+          alt=""
+          className="w-7 h-7 rounded-lg object-contain bg-zinc-100 dark:bg-zinc-800 shrink-0"
+        />
+        <div className="flex-1 min-w-0 text-left">
+          <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate leading-tight">
+            {workspace.groupName}
+          </p>
+          <p className="text-[10px] text-zinc-400 dark:text-zinc-500 leading-tight">Switch workspace</p>
+        </div>
+        <IconChevronDown className="w-4 h-4 text-zinc-400 shrink-0" stroke={2} />
+      </button>
+
+      {open && (
+        <>
+          <div
+            className={clsx(
+              "fixed inset-0 z-[99995] bg-black/40 backdrop-blur-sm rounded-3xl",
+              "transition-opacity duration-[280ms] ease-out",
+              visible ? "opacity-100" : "opacity-0"
+            )}
+            onClick={closeSheet}
+            aria-hidden
+          />
+
+          <div
+            ref={sheetRef}
+            className="fixed bottom-0 inset-x-0 z-[99996] bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl transition-transform duration-[280ms] ease-out"
+            style={{ transform: visible ? "translateY(0)" : "translateY(100%)" }}
+          >
+            <div className="flex justify-center pt-3 pb-1">
+              <div className="w-10 h-1 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+            </div>
+
+            <div className="px-5 pt-3 pb-2 flex items-center justify-between">
+              <p className="text-base font-semibold text-zinc-900 dark:text-white">Workspaces</p>
+              <button
+                type="button"
+                onClick={() => { closeSheet(); onGoHome(); }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-zinc-500 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors outline-none select-none"
+              >
+                <IconGridDots className="w-3.5 h-3.5" stroke={1.5} />
+                All workspaces
+              </button>
+            </div>
+
+            <div className="px-4 pb-3">
+              <p className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mb-2 px-1">
+                Current
+              </p>
+              <div className="flex items-center gap-3 p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800/60">
+                <img
+                  src={workspace.groupThumbnail || "/favicon.png"}
+                  alt=""
+                  className="w-9 h-9 rounded-xl object-contain bg-white dark:bg-zinc-700 shrink-0"
+                />
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-zinc-900 dark:text-white truncate">
+                    {workspace.groupName}
+                  </p>
+                  <p className="text-[11px] text-zinc-400 dark:text-zinc-500">Active</p>
+                </div>
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+              </div>
+            </div>
+
+            {otherWorkspaces.length > 0 ? (
+              <div className="px-4 pb-4">
+                <p className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mb-2 px-1">
+                  Switch to
+                </p>
+                <div className="space-y-1">
+                  {otherWorkspaces.map((ws: any) => (
+                    <button
+                      key={ws.groupId}
+                      type="button"
+                      onClick={() => { closeSheet(); onSelect(ws); }}
+                      className="w-full flex items-center gap-3 p-3 rounded-2xl text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/60 active:bg-zinc-100 dark:active:bg-zinc-800 transition-colors duration-150 outline-none select-none"
+                    >
+                      <img
+                        src={ws.groupThumbnail || "/placeholder.svg"}
+                        alt=""
+                        className="w-9 h-9 rounded-xl object-cover bg-zinc-100 dark:bg-zinc-800 shrink-0"
+                      />
+                      <span className="flex-1 min-w-0 text-sm font-medium text-zinc-800 dark:text-zinc-200 truncate">
+                        {ws.groupName}
+                      </span>
+                      <IconChevronLeft className="w-4 h-4 text-zinc-400 rotate-180 shrink-0" stroke={1.5} />
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="px-5 pb-4">
+                <p className="text-xs text-zinc-400 dark:text-zinc-500 text-center py-3">
+                  No other workspaces available
+                </p>
+              </div>
+            )}
+            <div className="h-8" />
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+const Sidebar: NextPage<SidebarProps> = ({ isCollapsed, setIsCollapsed }) => {
+  const [login, setLogin] = useRecoilState(loginState);
+  const [workspace, setWorkspace] = useRecoilState(workspacestate);
+  const [theme, setTheme] = useRecoilState(themeState);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [docsEnabled, setDocsEnabled] = useState(false);
+  const [alliesEnabled, setAlliesEnabled] = useState(false);
+  const [sessionsEnabled, setSessionsEnabled] = useState(false);
+  const [noticesEnabled, setNoticesEnabled] = useState(false);
+  const [policiesEnabled, setPoliciesEnabled] = useState(false);
+  const [pendingPolicyCount, setPendingPolicyCount] = useState(0);
+  const [pendingNoticesCount, setPendingNoticesCount] = useState(0);
+  const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
+  const [mobileMoreVisible, setMobileMoreVisible] = useState(false);
+  const [isStandalone, setIsStandalone] = useState(false);
+  const workspaceListboxWrapperRef = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches) {
+      setIsStandalone(true);
+    }
+  }, []);
+
+  const openMoreSheet = () => {
+    setMobileMoreOpen(true);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => setMobileMoreVisible(true));
+    });
+  };
+
+  const closeMoreSheet = () => {
+    setMobileMoreVisible(false);
+    setTimeout(() => setMobileMoreOpen(false), 300);
+  };
+
+  useEffect(() => {
+    if (isMobileMenuOpen) document.body.classList.add("overflow-hidden");
+    else document.body.classList.remove("overflow-hidden");
+    return () => document.body.classList.remove("overflow-hidden");
+  }, [isMobileMenuOpen]);
+
+  const pages: {
+    name: string;
+    href: string;
+    icon: React.ElementType;
+    filledIcon?: React.ElementType;
+    accessible?: boolean;
+  }[] = [
+    { name: "Home", href: `/workspace/${workspace.groupId}`, icon: IconHome, filledIcon: IconHomeFilled },
+    { name: "Wall", href: `/workspace/${workspace.groupId}/wall`, icon: IconMessage2, filledIcon: IconMessage2Filled, accessible: workspace.yourPermission.includes("view_wall") },
+    { name: "Activity", href: `/workspace/${workspace.groupId}/activity`, icon: IconClipboardList, filledIcon: IconClipboardListFilled, accessible: true },
+    { name: "Quotas", href: `/workspace/${workspace.groupId}/quotas`, icon: IconTarget, accessible: true },
+    ...(noticesEnabled ? [{ name: "Notices", href: `/workspace/${workspace.groupId}/notices`, icon: IconClock, filledIcon: IconClockFilled, accessible: true }] : []),
+    ...(alliesEnabled ? [{ name: "Alliances", href: `/workspace/${workspace.groupId}/alliances`, icon: IconRosetteDiscountCheck, filledIcon: IconRosetteDiscountCheckFilled, accessible: true }] : []),
+    ...(sessionsEnabled ? [{ name: "Sessions", href: `/workspace/${workspace.groupId}/sessions`, icon: IconBell, filledIcon: IconBellFilled, accessible: true }] : []),
+    { name: "Staff", href: `/workspace/${workspace.groupId}/views`, icon: IconUser, filledIcon: IconUserFilled, accessible: workspace.yourPermission.includes("view_members") },
+    ...(docsEnabled ? [{ name: "Docs", href: `/workspace/${workspace.groupId}/docs`, icon: IconFileText, filledIcon: IconFileTextFilled, accessible: true }] : []),
+    ...(policiesEnabled ? [{ name: "Policies", href: `/workspace/${workspace.groupId}/policies`, icon: IconShield, filledIcon: IconShieldFilled, accessible: true }] : []),
+    { name: "Settings", href: `/workspace/${workspace.groupId}/settings`, icon: IconSettings, filledIcon: IconSettingsFilled, accessible: ["admin", "workspace_customisation", "reset_activity", "manage_features", "manage_apikeys", "view_audit_logs"].some((perm) => workspace.yourPermission.includes(perm)) },
+  ];
+
+  const visiblePages = pages.filter((p) => p.accessible === undefined || p.accessible);
+  const bottomBarPages = visiblePages.slice(0, 4);
+  const morePages = visiblePages.slice(4);
+
+  const gotopage = (page: string) => {
+    router.push(page);
+    setIsMobileMenuOpen(false);
+    closeMoreSheet();
+  };
+
+  const logout = async () => {
+    await axios.post("/api/auth/logout");
+    setLogin({
+      userId: 1,
+      username: "",
+      displayname: "",
+      canMakeWorkspace: false,
+      thumbnail: "",
+      workspaces: [],
+      isOwner: false,
+    });
+    router.push("/login");
+  };
+
+  const toggleTheme = () => {
+    const newTheme = theme === "dark" ? "light" : "dark";
+    setTheme(newTheme);
+    if (typeof window !== "undefined") localStorage.setItem("theme", newTheme);
+  };
+
+  useEffect(() => {
+    fetch(`/api/workspace/${workspace.groupId}/settings/general/configuration`)
+      .then((res) => res.json())
+      .then((data) => {
+        setDocsEnabled(data.value?.guides?.enabled ?? false);
+        setAlliesEnabled(data.value?.allies?.enabled ?? false);
+        setSessionsEnabled(data.value?.sessions?.enabled ?? false);
+        setNoticesEnabled(data.value?.notices?.enabled ?? false);
+        setPoliciesEnabled(data.value?.policies?.enabled ?? false);
+      })
+      .catch(() => setDocsEnabled(false));
+  }, [workspace.groupId]);
+
+  useEffect(() => {
+    if (policiesEnabled) {
+      fetch(`/api/workspace/${workspace.groupId}/policies/pending`)
+        .then((res) => res.json())
+        .then((data) => data.success && setPendingPolicyCount(data.count))
+        .catch(() => setPendingPolicyCount(0));
+    }
+  }, [workspace.groupId, policiesEnabled]);
+
+  useEffect(() => {
+    if (noticesEnabled && (workspace.yourPermission?.includes("approve_notices") || workspace.yourPermission?.includes("manage_notices") || workspace.yourPermission?.includes("admin"))) {
+      fetch(`/api/workspace/${workspace.groupId}/activity/notices/count`)
+        .then((res) => res.json())
+        .then((data) => data.success && setPendingNoticesCount(data.count || 0))
+        .catch(() => setPendingNoticesCount(0));
+    }
+  }, [workspace.groupId, noticesEnabled, workspace.yourPermission]);
+
+  return (
+    <>
+      <div
+        className={clsx(
+          "hidden fixed lg:static top-0 left-0 h-screen z-[99999] flex-col transition-[transform,width] duration-300 ease-out",
+          !isStandalone && "lg:flex",
+          isCollapsed ? "w-[72px]" : "w-56"
+        )}
+      >
+        <aside
+          className={clsx(
+            "h-full flex flex-col flex-1 min-w-0",
+            "bg-white/80 dark:bg-zinc-950/95 backdrop-blur-xl",
+            "border-r border-zinc-200/40 dark:border-zinc-800/80"
+          )}
+        >
+          <div className="flex flex-col h-full min-h-0 py-4 px-3 pb-4">
+            <div className="shrink-0 overflow-visible px-0">
+              <Listbox
+                value={workspace.groupId}
+                onChange={(id) => {
+                  const selected = login.workspaces?.find((ws) => ws.groupId === id);
+                  if (selected) {
+                    setWorkspace({
+                      ...workspace,
+                      groupId: selected.groupId,
+                      groupName: selected.groupName,
+                      groupThumbnail: selected.groupThumbnail,
+                    });
+                    router.push(`/workspace/${selected.groupId}`);
+                  }
+                }}
+              >
+                <div className="relative" ref={workspaceListboxWrapperRef}>
+                  <Listbox.Button
+                    className={clsx(
+                      "w-full flex items-center gap-3 rounded-2xl p-2.5 transition-colors duration-200 outline-none",
+                      "text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60",
+                      isCollapsed && "justify-center p-2"
+                    )}
+                  >
+                    <span className={clsx("flex shrink-0 overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-800", isCollapsed ? "w-9 h-9" : "w-10 h-10")}>
+                      <img
+                        src={workspace.groupThumbnail || "/favicon-32x32.png"}
+                        alt=""
+                        width={isCollapsed ? 36 : 40}
+                        height={isCollapsed ? 36 : 40}
+                        className="h-full w-full object-contain"
+                      />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <div className="flex-1 min-w-0 text-left">
+                          <p className="text-sm font-semibold truncate text-zinc-900 dark:text-white">
+                            {workspace.groupName}
+                          </p>
+                          <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Workspace</p>
+                        </div>
+                        <IconChevronDown className="w-4 h-4 text-zinc-400 shrink-0" stroke={1.5} />
+                      </>
+                    )}
+                  </Listbox.Button>
+                  <Listbox.Options className="absolute top-full left-0 mt-1.5 py-2 rounded-2xl w-max min-w-[14rem] max-w-[18rem] max-h-[min(20rem,60vh)] overflow-y-auto z-50 bg-white/90 dark:bg-zinc-900/95 backdrop-blur-xl shadow-lg shadow-zinc-200/50 dark:shadow-zinc-950/50 border border-zinc-200/50 dark:border-zinc-800/80">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        workspaceListboxWrapperRef.current?.querySelector("button")?.click();
+                        router.push("/");
+                      }}
+                      className="w-full flex items-center gap-3 px-3 py-2.5 text-sm text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60 rounded-xl mx-2 transition-colors duration-150"
+                    >
+                      <IconChevronLeft className="w-4 h-4 shrink-0" stroke={1.5} />
+                      Back to menu
+                    </button>
+                    <div className="my-1.5 mx-2 h-px bg-zinc-200/80 dark:bg-zinc-700/60" />
+                    {login?.workspaces && login.workspaces.length > 1 ? (
+                      login.workspaces
+                        .filter((ws) => ws.groupId !== workspace.groupId)
+                        .map((ws) => (
+                          <Listbox.Option
+                            key={ws.groupId}
+                            value={ws.groupId}
+                            className={({ active }) =>
+                              clsx(
+                                "flex items-center gap-3 px-3 py-2.5 mx-2 rounded-xl cursor-pointer transition-colors duration-150",
+                                active && "bg-zinc-100/80 dark:bg-zinc-800/60"
+                              )
+                            }
+                          >
+                            {({ selected }) => (
+                              <>
+                                <img src={ws.groupThumbnail || "/placeholder.svg"} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />
+                                <span className="flex-1 min-w-0 truncate text-sm text-zinc-800 dark:text-zinc-200">{ws.groupName}</span>
+                                {selected && <IconCheck className="w-4 h-4 text-[color:rgb(var(--group-theme))] shrink-0" stroke={2} />}
+                              </>
+                            )}
+                          </Listbox.Option>
+                        ))
+                    ) : (
+                      <div className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400 whitespace-nowrap">No other workspaces</div>
+                    )}
+                  </Listbox.Options>
+                </div>
+              </Listbox>
+            </div>
+
+            <nav className="flex-1 mt-6 space-y-0.5 min-h-0 overflow-y-auto overflow-x-hidden">
+              {visiblePages.map((page) => {
+                const isActive = router.asPath === page.href.replace("[id]", workspace.groupId.toString());
+                const IconComponent = isActive ? (page.filledIcon || page.icon) : page.icon;
+                return (
+                  <button
+                    key={page.name}
+                    type="button"
+                    onClick={() => gotopage(page.href)}
+                    className={clsx(
+                      "w-full flex items-center gap-3 rounded-xl py-2.5 px-3 text-left outline-none select-none transition-colors duration-200",
+                      "focus-visible:ring-0 active:bg-transparent",
+                      isActive
+                        ? "bg-[color:rgb(var(--group-theme)/0.1)] text-[color:rgb(var(--group-theme))]"
+                        : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100/60 dark:hover:bg-zinc-800/40",
+                      isCollapsed && "justify-center px-2"
+                    )}
+                    style={{ WebkitTapHighlightColor: "transparent" }}
+                  >
+                    <IconComponent className="w-5 h-5 shrink-0" stroke={1.5} />
+                    {!isCollapsed && (
+                      <span className="flex-1 truncate text-sm font-medium">{page.name}</span>
+                    )}
+                    {!isCollapsed && page.name === "Policies" && (
+                      <>
+                        <span className="px-1.5 py-0.5 text-[10px] font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-md">BETA</span>
+                        {pendingPolicyCount > 0 && (
+                          <span className="min-w-[1.25rem] h-5 px-1.5 rounded-md bg-red-500 text-white text-xs font-semibold flex items-center justify-center">
+                            {pendingPolicyCount}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {!isCollapsed && page.name === "Notices" && pendingNoticesCount > 0 && (
+                      <span className="min-w-[1.25rem] h-5 px-1.5 rounded-md bg-amber-500 text-white text-xs font-semibold flex items-center justify-center">
+                        {pendingNoticesCount}
+                      </span>
+                    )}
+                    {isCollapsed && (page.name === "Policies" && pendingPolicyCount > 0 || page.name === "Notices" && pendingNoticesCount > 0) && (
+                      <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
+                        {page.name === "Policies" ? pendingPolicyCount : pendingNoticesCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            <div className={clsx("shrink-0 mt-auto pt-4 flex flex-col gap-2 overflow-visible", !isCollapsed && "border-t border-zinc-200/50 dark:border-zinc-800/80")}>
+              <button
+                type="button"
+                onClick={() => setIsCollapsed(!isCollapsed)}
+                className="hidden lg:flex items-center justify-center rounded-xl py-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/50 transition-colors outline-none w-full"
+                aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              >
+                <IconChevronLeft className={clsx("w-4 h-4 transition-transform duration-300", isCollapsed && "rotate-180")} stroke={1.5} />
+              </button>
+
+              <Menu as="div" className="relative">
+                <Menu.Button
+                  className={clsx(
+                    "w-full flex items-center gap-3 rounded-2xl p-2.5 outline-none transition-colors duration-200",
+                    "text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60",
+                    isCollapsed && "justify-center p-2"
+                  )}
+                >
+                  <img
+                    src={login?.thumbnail || "/placeholder.svg"}
+                    alt=""
+                    className={clsx("rounded-xl object-cover shrink-0", isCollapsed ? "w-9 h-9" : "w-10 h-10")}
+                  />
+                  {!isCollapsed && (
+                    <>
+                      <div className="flex-1 min-w-0 text-left">
+                        <p className="text-sm font-semibold truncate text-zinc-900 dark:text-white">{login?.displayname}</p>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">Account</p>
+                      </div>
+                      <IconChevronDown className="w-4 h-4 text-zinc-400 shrink-0" stroke={1.5} />
+                    </>
+                  )}
+                </Menu.Button>
+                <Menu.Items className="absolute bottom-full left-0 mb-2 py-2 rounded-2xl z-50 min-w-[11rem] w-full max-w-[14rem] bg-white/90 dark:bg-zinc-900/95 backdrop-blur-xl shadow-lg shadow-zinc-200/50 dark:shadow-zinc-950/50 border border-zinc-200/50 dark:border-zinc-800/80 overflow-hidden">
+                  <Menu.Item>
+                    {({ active }) => (
+                      <button
+                        type="button"
+                        onClick={toggleTheme}
+                        className={clsx(
+                          "w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl mx-2 transition-colors duration-150 whitespace-nowrap text-left",
+                          active ? "bg-zinc-100/80 dark:bg-zinc-800/60" : "text-zinc-700 dark:text-zinc-200"
+                        )}
+                      >
+                        {theme === "dark" ? <IconSun className="w-4 h-4 shrink-0" stroke={1.5} /> : <IconMoon className="w-4 h-4 shrink-0" stroke={1.5} />}
+                        {theme === "dark" ? "Light mode" : "Dark mode"}
+                      </button>
+                    )}
+                  </Menu.Item>
+                  <div className="my-1.5 mx-2 h-px bg-zinc-200/80 dark:bg-zinc-700/60" />
+                  <Menu.Item>
+                    {({ active }) => (
+                      <button
+                        type="button"
+                        onClick={logout}
+                        className={clsx(
+                          "w-full flex items-center gap-3 px-3 py-2.5 text-sm rounded-xl mx-2 transition-colors duration-150 whitespace-nowrap text-left",
+                          "text-red-600 dark:text-red-400",
+                          active && "bg-red-50/80 dark:bg-red-950/40"
+                        )}
+                      >
+                        <IconLogout className="w-4 h-4 shrink-0" stroke={1.5} />
+                        Logout
+                      </button>
+                    )}
+                  </Menu.Item>
+                </Menu.Items>
+              </Menu>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <nav
+        className={clsx(
+          "fixed bottom-0 inset-x-0 z-[99990]",
+          "bg-white/60 dark:bg-zinc-950/95 backdrop-blur-xl",
+          "border-t border-zinc-200/50 dark:border-zinc-800/80",
+          "pb-[env(safe-area-inset-bottom,24px)]",
+          isStandalone ? "flex" : "lg:hidden flex"
+        )}
+      >
+        <div className="flex items-stretch h-16 w-full">
+          {bottomBarPages.map((page) => {
+            const isActive = router.asPath === page.href.replace("[id]", workspace.groupId.toString());
+            const IconComponent = isActive ? (page.filledIcon || page.icon) : page.icon;
+            const hasBadge =
+              (page.name === "Policies" && pendingPolicyCount > 0) ||
+              (page.name === "Notices" && pendingNoticesCount > 0);
+            const badgeCount = page.name === "Policies" ? pendingPolicyCount : pendingNoticesCount;
+
+            return (
+              <button
+                key={page.name}
+                type="button"
+                onClick={() => gotopage(page.href)}
+                className={clsx(
+                  "flex-1 flex flex-col items-center justify-center gap-1 relative outline-none select-none transition-colors duration-150",
+                  isActive
+                    ? "text-[color:rgb(var(--group-theme))]"
+                    : "text-zinc-400 dark:text-zinc-500 active:text-zinc-600 dark:active:text-zinc-300"
+                )}
+              >
+                <div className="relative">
+                  <IconComponent className="w-6 h-6" stroke={1.5} />
+                  {hasBadge && (
+                    <span className="absolute -top-1 -right-1.5 min-w-[1rem] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                      {badgeCount}
+                    </span>
+                  )}
+                </div>
+                <span className={clsx("text-[10px] font-medium leading-none", isActive ? "opacity-100" : "opacity-70")}>
+                  {page.name}
+                </span>
+                {isActive && (
+                  <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-5 h-0.5 rounded-full bg-[color:rgb(var(--group-theme))]" />
+                )}
+              </button>
+            );
+          })}
+
+          {morePages.length > 0 && (
+            <button
+              type="button"
+              onClick={openMoreSheet}
+              className={clsx(
+                "flex-1 flex flex-col items-center justify-center gap-1 relative outline-none select-none transition-colors duration-150",
+                mobileMoreOpen
+                  ? "text-[color:rgb(var(--group-theme))]"
+                  : "text-zinc-400 dark:text-zinc-500 active:text-zinc-600 dark:active:text-zinc-300"
+              )}
+            >
+              <IconDots className="w-6 h-6" stroke={1.5} />
+              <span className="text-[10px] font-medium leading-none opacity-70">More</span>
+            </button>
+          )}
+        </div>
+      </nav>
+
+      {mobileMoreOpen && (
+        <>
+          <div
+            className={clsx(
+              "fixed inset-0 z-[99991] bg-black/30 backdrop-blur-sm",
+              "transition-opacity duration-300 ease-out",
+              mobileMoreVisible ? "opacity-100" : "opacity-0"
+            )}
+            onClick={closeMoreSheet}
+            aria-hidden
+          />
+
+          <div
+            className={clsx(
+              "fixed bottom-0 inset-x-0 z-[99992]",
+              "bg-white dark:bg-zinc-900 rounded-t-3xl shadow-2xl",
+              "transition-transform duration-300 ease-out",
+              "pb-[env(safe-area-inset-bottom,20px)]",
+              mobileMoreVisible ? "translate-y-0" : "translate-y-full"
+            )}
+          >
+            <div className="pt-3 pb-1 flex justify-center">
+              <div className="w-10 h-1 rounded-full bg-zinc-200 dark:bg-zinc-700" />
+            </div>
+
+            <div className="px-3 pt-2 pb-3 border-b border-zinc-100 dark:border-zinc-800">
+              <div className="flex items-center gap-2">
+                <MobileWorkspaceSwitcher
+                  login={login}
+                  workspace={workspace}
+                  onSelect={(ws) => {
+                    setWorkspace({
+                      ...workspace,
+                      groupId: ws.groupId,
+                      groupName: ws.groupName,
+                      groupThumbnail: ws.groupThumbnail,
+                    });
+                    router.push(`/workspace/${ws.groupId}`);
+                    closeMoreSheet();
+                  }}
+                  onGoHome={() => {
+                    closeMoreSheet();
+                    router.push("/");
+                  }}
+                />
+
+                <img
+                  src={login?.thumbnail || "/default-avatar.jpg"}
+                  alt=""
+                  className="w-9 h-9 rounded-xl object-cover shrink-0"
+                />
+              </div>
+            </div>
+
+            <div className="px-3 py-2 grid grid-cols-2 gap-1">
+              {morePages.map((page) => {
+                const isActive = router.asPath === page.href.replace("[id]", workspace.groupId.toString());
+                const IconComponent = isActive ? (page.filledIcon || page.icon) : page.icon;
+                const hasBadge =
+                  (page.name === "Policies" && pendingPolicyCount > 0) ||
+                  (page.name === "Notices" && pendingNoticesCount > 0);
+                const badgeCount = page.name === "Policies" ? pendingPolicyCount : pendingNoticesCount;
+
+                return (
+                  <button
+                    key={page.name}
+                    type="button"
+                    onClick={() => gotopage(page.href)}
+                    className={clsx(
+                      "flex items-center gap-3 rounded-2xl px-4 py-3.5 text-left transition-colors duration-150 select-none outline-none",
+                      isActive
+                        ? "bg-[color:rgb(var(--group-theme)/0.1)] text-[color:rgb(var(--group-theme))]"
+                        : "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100/80 dark:hover:bg-zinc-800/60"
+                    )}
+                  >
+                    <div className="relative shrink-0">
+                      <IconComponent className="w-5 h-5" stroke={1.5} />
+                      {hasBadge && (
+                        <span className="absolute -top-1 -right-1.5 min-w-[1rem] h-4 px-0.5 rounded-full bg-red-500 text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                          {badgeCount}
+                        </span>
+                      )}
+                    </div>
+                    <span className="flex-1 text-sm font-medium truncate">{page.name}</span>
+                    {page.name === "Policies" && (
+                      <span className="px-1.5 py-0.5 text-[9px] font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 rounded-md leading-none">BETA</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mx-3 mb-3 mt-1 rounded-2xl overflow-hidden border border-zinc-100 dark:border-zinc-800">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full flex items-center gap-3 px-4 py-3.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800/60 transition-colors select-none outline-none"
+              >
+                {theme === "dark" ? <IconSun className="w-5 h-5 shrink-0" stroke={1.5} /> : <IconMoon className="w-5 h-5 shrink-0" stroke={1.5} />}
+                <span className="font-medium">{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+              </button>
+              <div className="h-px bg-zinc-100 dark:bg-zinc-800 mx-4" />
+              <button
+                type="button"
+                onClick={logout}
+                className="w-full flex items-center gap-3 px-4 py-3.5 text-sm text-red-600 dark:text-red-400 hover:bg-red-50/80 dark:hover:bg-red-950/30 transition-colors select-none outline-none"
+              >
+                <IconLogout className="w-5 h-5 shrink-0" stroke={1.5} />
+                <span className="font-medium">Logout</span>
+              </button>
+            </div>
+
+            <div className="h-20" />
+          </div>
+        </>
+      )}
+    </>
+  );
+};
+
+export default Sidebar;
